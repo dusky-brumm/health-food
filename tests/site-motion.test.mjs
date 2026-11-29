@@ -6,7 +6,7 @@ import vm from "node:vm";
 const source = await readFile(new URL("../src/site-motion.js", import.meta.url), "utf8");
 
 // Exercise the motion lifecycle without relying on browser-specific frame timing.
-function fixture({ reduced = false, animationFails = false, reviews = false } = {}) {
+function fixture({ reduced = false, animationFails = false, reviews = false, pathMorph = true } = {}) {
   const listeners = new Map();
   const animations = [];
   let preferenceChanged;
@@ -18,18 +18,21 @@ function fixture({ reduced = false, animationFails = false, reviews = false } = 
     children = [];
     parentElement = null;
     classList = new Set();
+    attributes = new Map();
+    get childNodes() { return this.children; }
     constructor() {
       this.classList.remove = this.classList.delete;
     }
     closest(selector) { return reviews && selector === "#reviews" ? this : null; }
-    setAttribute() {}
-    append(child) { this.children.push(child); }
+    setAttribute(name, value) { this.attributes.set(name, value); }
+    getAttribute(name) { return this.attributes.get(name); }
+    append(...children) { this.children.push(...children); }
     contains(target) { return target === this; }
-    animate() {
+    animate(frames) {
       if (animationFails) throw new Error("Animation unavailable");
       const calls = [];
       const animation = {
-        calls,
+        calls, frames,
         cancel: () => calls.push("cancel"),
         finish: () => calls.push("finish"),
         reverse: () => calls.push("reverse"),
@@ -57,11 +60,12 @@ function fixture({ reduced = false, animationFails = false, reviews = false } = 
     querySelectorAll: selector => selector.startsWith("main h1") ? [heading] :
       reviews && selector.startsWith(".hf-hero-copy") ? [copy] : [],
     createElement: () => new Element(),
+    createElementNS: () => new Element(),
     addEventListener: (type, callback) => listeners.set(type, callback),
   };
   vm.runInNewContext(source, {
     window: { IntersectionObserver, matchMedia: () => preference },
-    IntersectionObserver, Element, document, CSS: { supports: () => true },
+    IntersectionObserver, Element, document, CSS: { supports: property => property !== "d" || pathMorph },
   });
   return {
     heading, copy, animations, observed,
@@ -128,4 +132,13 @@ test("an unavailable animation leaves content visible", () => {
   const page = fixture({ animationFails: true });
   page.intersect(true);
   assert.equal(page.pending(), false);
+  assert.ok(page.heading.children.at(-1).children[0].getAttribute("d"));
+});
+
+test("browsers without SVG path morphing retain the final ribbon and fade it in", () => {
+  const page = fixture({ pathMorph: false });
+  page.intersect(true);
+  assert.equal(page.pending(), false);
+  assert.ok(page.heading.children.at(-1).children[0].getAttribute("d"));
+  assert.ok(page.animations.every(animation => animation.frames.every(frame => !("d" in frame))));
 });

@@ -213,29 +213,6 @@ a:hover {
   line-height: 1.75;
   margin-bottom: 28px;
 }
-.hf-plate-scene {
-  position: relative;
-  isolation: isolate;
-}
-.hf-plate-scene::before, .hf-orbit-band {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: 138%;
-  height: 32%;
-  top: 31%;
-  left: -19%;
-  transform: rotate(-26deg);
-  border-radius: 50%;
-  background: var(--lime);
-  opacity: .65;
-}
-.hf-plate-scene > img {
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 20px 18px #20251c20);
-}
 .hf-hero-visual {
   width: min(100%, 440px);
   justify-self: end;
@@ -1674,25 +1651,32 @@ a:hover {
 .hf-motion-title {
   position: relative;
   isolation: isolate;
+  width: fit-content;
+  max-width: 100%;
+}
+.hf-title-copy {
+  display: block;
 }
 .hf-heading-band {
+  --ribbon-width: min(680px, calc(100vw - 36px));
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  width: 105%;
-  height: 34%;
-  top: 58%;
-  left: -2%;
-  border-radius: 50%;
-  background: var(--lime);
-  opacity: .2;
-  transform: rotate(-8deg);
+  width: var(--ribbon-width);
+  max-width: none;
+  height: auto;
+  /* Keep the painted lower edge inside the heading as the ribbon scales. */
+  top: calc(100% + 4px - var(--ribbon-width) * .31);
+  right: -16px;
+  overflow: visible;
+  fill: var(--lime);
 }
-.hf-motion-scene::before {
-  display: none;
+.hf-heading-band path {
+  opacity: .24;
 }
-.hf-orbit-band {
-  pointer-events: none;
+.hf-kitchen-grid > img {
+  position: relative;
+  z-index: 1;
 }
 [data-plan-total], #plan-price, #plan-total {
   display: inline-block;
