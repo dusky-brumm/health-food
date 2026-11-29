@@ -11,29 +11,68 @@
   const ease = "cubic-bezier(.22, 1, .36, 1)";
   let observer;
 
-  const effect = (element, frames, duration, delay = 0, name = "reveal") => ({
-    element, frames, duration, delay, name,
+  const effect = (element, frames, duration, delay = 0, name = "reveal", easing = ease) => ({
+    element, frames, duration, delay, name, easing,
   });
 
   function register(target, effects) {
     records.set(target, { target, effects, animations: [], entered: false });
   }
 
-  function bandEffect(band, heading = false) {
-    const angle = heading ? -8 : -26;
-    const opacity = heading ? .2 : .65;
-    return effect(band, [
-      { opacity: 0, transform: "translateX(-32px) rotate(-38deg) scale(.06, .25)" },
-      { opacity, transform: "translateX(8px) rotate(-16deg) scale(1.08, 1.4)", offset: .5 },
-      { opacity, transform: "translateX(0) rotate(" + angle + "deg) scale(1, 1)" },
-    ], 1450, 0, "band");
+  // Tapered circular ribbon geometry from Kedhareswer Naidu's carousel (MIT).
+  function ribbonPath(start, end) {
+    const outer = [], inner = [];
+    for (let step = 0; step <= 48; step++) {
+      const progress = step / 48;
+      const angle = (start + (end - start) * progress) * Math.PI / 180;
+      const taper = 59 * Math.pow(Math.sin(Math.PI * progress), .45);
+      const point = radius => [
+        (299 + Math.cos(angle) * radius).toFixed(1),
+        (-450 + Math.sin(angle) * radius).toFixed(1),
+      ].join(" ");
+      outer.push(point(650 + taper));
+      inner.push(point(650 - taper));
+    }
+    return "M" + outer.join("L") + "L" + inner.reverse().join("L") + "Z";
   }
 
-  document.querySelectorAll("main h1, main h2, .hf-menu-heading h3").forEach(heading => {
+  function headingAccent(heading, index) {
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg");
+    const path = document.createElementNS(namespace, "path");
+    const rests = [[44, 112], [50, 124], [40, 106]];
+    const finalPath = ribbonPath(...rests[index % rests.length]);
+    svg.classList.add("hf-heading-band");
+    svg.setAttribute("viewBox", "-160 -60 1040 360");
+    svg.setAttribute("width", "1040");
+    svg.setAttribute("height", "360");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    path.setAttribute("d", finalPath);
+    svg.append(path);
+    heading.append(svg);
+
+    const morph = CSS.supports("d", 'path("M0 0L1 1Z")');
+    const shape = data => morph ? { d: `path("${data}")` } : {};
+    return effect(path, [
+      { ...shape(ribbonPath(70, 84)), opacity: 0, easing: "cubic-bezier(.45, 0, .55, 1)" },
+      { ...shape(ribbonPath(38, 146)), opacity: .24, offset: .42, easing: ease },
+      { ...shape(finalPath), opacity: .24 },
+    ], 1450, 0, "ribbon", "linear");
+  }
+
+  document.querySelectorAll("main h1, main h2, .hf-menu-heading h3").forEach((heading, index) => {
     if (heading.closest(".dish-orbit-host, .hf-detail-price")) return;
     heading.classList.add("hf-motion-title");
     const lines = [...heading.children].filter(line => line.matches("span, strong, em"));
-    const effects = (lines.length ? lines : [heading]).map((line, index) => effect(line, [
+    if (!lines.length) {
+      const copy = document.createElement("span");
+      copy.classList.add("hf-title-copy");
+      copy.append(...heading.childNodes);
+      heading.append(copy);
+      lines.push(copy);
+    }
+    const effects = lines.map((line, index) => effect(line, [
       {
         opacity: 0,
         clipPath: index % 2 ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)",
@@ -41,31 +80,10 @@
       },
       { opacity: 1, clipPath: "inset(0 0 0 0)", transform: "translateY(0)" },
     ], index % 2 ? 900 : 780, index * 100, "title-wipe"));
-    if (!heading.closest(".hf-hero, .hf-trial, .hf-detail-hero")) {
-      const band = document.createElement("i");
-      band.className = "hf-heading-band";
-      band.setAttribute("aria-hidden", "true");
-      heading.append(band);
-      effects.push(bandEffect(band, true));
+    if (!heading.closest(".hf-hero, .hf-trial, .hf-detail-hero, .hf-offer, .hf-menu-heading")) {
+      effects.push(headingAccent(heading, index));
     }
     if (!heading.closest("#reviews")) register(heading, effects);
-  });
-
-  document.querySelectorAll(".hf-plate-scene").forEach(scene => {
-    const band = document.createElement("i");
-    band.className = "hf-orbit-band";
-    band.setAttribute("aria-hidden", "true");
-    scene.prepend(band);
-    scene.classList.add("hf-motion-scene");
-    const photo = scene.querySelector("img");
-    const effects = [bandEffect(band)];
-    if (photo) {
-      effects.push(effect(photo, [
-        { opacity: 0, transform: "rotate(-30deg) scale(.94)" },
-        { opacity: 1, transform: "rotate(0) scale(1)" },
-      ], 1150, 100, "plate-orbit"));
-    }
-    register(scene, effects);
   });
 
   document.querySelectorAll(
@@ -88,7 +106,7 @@
         const animation = item.element.animate(item.frames, {
           duration: item.duration,
           delay: item.delay,
-          easing: ease,
+          easing: item.easing,
           fill: "both",
         });
         animation.id = "hf-" + item.name;
